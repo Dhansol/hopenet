@@ -1,15 +1,25 @@
-# HopeNet (`anti_gravity`) — Project Analysis & Next-Edit Guide
+# HopeNet (`hopenet`) — Project Analysis & Next-Edit Guide
 
-> Generated from codebase inspection on 2026-12-23. Use this file as a fast context map before making the next edit.
+> Updated from codebase inspection on 2026-12-23. Use this file as a fast context map before making the next edit.
 
 ## 1. Overview
 
-**HopeNet** (package name: `anti_gravity`) is an early-stage, static-data social/community feed UI prototype built with the **Next.js App Router**. It renders a LinkedIn/social-style 3-column layout: sticky top header, left navigation sidebar, central post feed with basic client-side interactions, and right "People you may know" suggestions panel.
+**HopeNet** (package name: `hopenet`) is a community and professional networking web app built with the **Next.js App Router**. It includes:
+- A responsive 3-column **Home Feed (`/`)** with URL-driven search, sidebar tabs, community filters, and `localStorage`-persisted post bookmarks.
+- An interactive **Top Toolbar** (`Header.tsx`) with live search dropdown, Home link, Network connect popover, Opportunities save popover, Messages thread/reply popover, Notifications read/unread popover, and dynamic user avatar.
+- A **Login / Sign Up page (`/login`)** with browser demo email/password accounts (`localStorage` + Web Crypto `SHA-256`) and a zero-dependency **Google OAuth 2.0 (Authorization Code + PKCE)** backend flow.
+- A **Profile page (`/profile`)** with cover banner, editable profile modal, Posts/About/Saved tabs, communities sidebar, and server/local session sync.
 
-- **Current state:** UI prototype only (no backend, API routes, database, authentication, or state persistence).
-- **Git state:** All HopeNet work and the Tailwind v3 downgrade are **uncommitted** on top of `de99742` (`Initial commit from Create Next App`).
-  - Modified: `package.json`, `package-lock.json`, `src/app/globals.css`, `src/app/page.tsx`
-  - Untracked: `postcss.config.js`, `tailwind.config.js`, `src/components/`
+### Git State
+Recent commits:
+- `d74abb7` — `readme file update`
+- `6bdce94` — `first commit`
+- `de99742` — `Initial commit from Create Next App`
+
+Uncommitted working tree changes (sidebar functionality, post bookmarking, shared post data, and Google OAuth flow):
+- Modified: `src/app/login/page.tsx`, `src/app/page.tsx`, `src/components/AuthForm.tsx`, `src/components/Feed.tsx`, `src/components/Header.tsx`, `src/components/Post.tsx`, `src/components/ProfileView.tsx`, `src/components/Sidebar.tsx`
+- Untracked: `src/app/api/`, `src/data/`, `src/lib/`
+- Note: `.env.example` exists at repo root but is ignored by `.gitignore` (`.env*`).
 
 ---
 
@@ -17,13 +27,14 @@
 
 | Layer | Package / Tool | Version | Notes |
 | --- | --- | --- | --- |
-| Framework | `next` | `16.1.6` | App Router, `next/font/google` |
-| UI Runtime | `react`, `react-dom` | `19.2.3` | Only `Post.tsx` uses `'use client'` |
+| Framework | `next` | `16.1.6` | App Router, Route Handlers, `next/font/google` |
+| UI Runtime | `react`, `react-dom` | `19.2.3` | Uses `useSyncExternalStore` for hydration-safe `localStorage` sync |
 | Language | `typescript` | `^5` | `strict: true`, path alias `@/*` → `./src/*` |
-| Styling | `tailwindcss` | `^3.4.19` | Downgraded from template v4; custom colors `brand-blue` (`#1d4ed8`), `brand-pink` (`#ec4899`) |
-| CSS Tooling | `postcss`, `autoprefixer` | `^8.5.8`, `^10.4.27` | Duplicate config issue — see Section 6 |
-| Icons | `lucide-react` | `^0.577.0` | Used in `Header`, `Sidebar`, `Post` (`Suggestions` still has 1 inline SVG) |
-| Linting | `eslint`, `eslint-config-next` | `^9`, `16.1.6` | `npm run lint` is currently broken — see Section 6 |
+| Styling | `tailwindcss` | `^3.4.19` | Custom colors: `brand-blue` (`#1d4ed8`), `brand-pink` (`#ec4899`) |
+| CSS Tooling | `postcss`, `autoprefixer` | `^8.5.8`, `^10.4.27` | Duplicate config issue still present — see Section 6 |
+| Icons | `lucide-react` | `^0.577.0` | Used across components (inline SVGs only for Google logo & `Suggestions` `+`) |
+| Auth (OAuth) | Native `crypto` + `fetch` | Node built-in | Zero-dependency Google OAuth 2.0 + PKCE + HMAC-SHA256 `HttpOnly` cookie |
+| Linting | `eslint`, `eslint-config-next` | `^9`, `16.1.6` | `npm run lint` is still broken — see Section 6 |
 
 ---
 
@@ -31,111 +42,115 @@
 
 ```text
 e:\anti_gravity\
-├── public/                     # Default Next.js SVGs only (currently unused)
-│   ├── file.svg
-│   ├── globe.svg
-│   ├── next.svg
-│   ├── vercel.svg
-│   └── window.svg
+├── .env.example                # Google OAuth env template (gitignored via .env*)
+├── public/                     # Default Next.js SVGs (currently unused)
 ├── src/
 │   ├── app/
+│   │   ├── api/
+│   │   │   └── auth/
+│   │   │       ├── google/
+│   │   │       │   ├── route.ts          # GET: initiate Google OAuth 2.0 + PKCE
+│   │   │       │   └── callback/route.ts # GET: verify state, exchange code, set cookie
+│   │   │       ├── logout/route.ts       # POST: clear hopenet_session cookie
+│   │   │       └── session/route.ts      # GET: verify & return active session user
+│   │   ├── login/page.tsx      # Sign in / Create account route (Suspense wrapper)
+│   │   ├── profile/page.tsx    # User profile route
 │   │   ├── favicon.ico
 │   │   ├── globals.css         # Tailwind v3 directives + basic CSS vars
 │   │   ├── layout.tsx          # Root layout (Geist fonts, boilerplate metadata)
-│   │   └── page.tsx            # Home page assembling 3-column layout
-│   └── components/
-│       ├── Feed.tsx            # Composer stub + hardcoded posts list
-│       ├── Header.tsx          # Sticky top bar, search input, icon actions
-│       ├── Post.tsx            # Interactive post card ('use client')
-│       ├── Sidebar.tsx         # Left nav menu + static communities
-│       └── Suggestions.tsx     # Right panel "People you may know"
-├── eslint.config.mjs           # ESLint flat config (next core-web-vitals + ts)
-├── next.config.ts              # Empty NextConfig
+│   │   └── page.tsx            # Home feed route (responsive 3-column layout)
+│   ├── components/
+│   │   ├── AuthForm.tsx        # Sign In / Sign Up tabs, demo creds, Google OAuth trigger
+│   │   ├── Feed.tsx            # URL-filtered feed (tab, community, q, saved posts)
+│   │   ├── Header.tsx          # Interactive toolbar (search + 4 popovers + avatar)
+│   │   ├── Post.tsx            # Post card (like, connect, save/bookmark, comments)
+│   │   ├── ProfileView.tsx     # Banner, tabs, edit modal, OAuth + local session sync
+│   │   ├── Sidebar.tsx         # Desktop sticky rail + mobile pill nav + saved badge
+│   │   └── Suggestions.tsx     # Right panel "People you may know" (static)
+│   ├── data/
+│   │   └── posts.ts            # Shared FEED_POSTS, COMMUNITIES, saved-posts helpers
+│   └── lib/
+│       └── auth.ts             # OAuth config, PKCE, state, HMAC session cookie helpers
+├── eslint.config.mjs
+├── next.config.ts
 ├── package.json
-├── postcss.config.js           # Tailwind v3 PostCSS config (active target)
+├── postcss.config.js           # Active Tailwind v3 PostCSS config
 ├── postcss.config.mjs          # Leftover Tailwind v4 config (CONFLICT!)
-├── tailwind.config.js          # Tailwind v3 config + brand colors
-├── tsconfig.json               # Strict TS config with @/* alias
-└── README.md                   # Default Create Next App README
+├── PROJECT_ANALYSIS.md         # This file
+├── README.md                   # Updated in d74abb7 (missing latest sidebar/OAuth notes)
+├── tailwind.config.js
+└── tsconfig.json
 ```
 
 ---
 
 ## 4. Architecture & Data Flow
 
-```text
-src/app/layout.tsx (Server)
-└── src/app/page.tsx (Server) — max-w-[1400px] flex layout
-    ├── Header.tsx (Server)        — Sticky top-0, brand "HopeNet", search, 5 icon buttons, avatar "U"
-    ├── Sidebar.tsx (Server)       — Hidden < lg; sticky top-[5rem]; 6 nav items + 2 communities
-    ├── Feed.tsx (Server)          — Composer stub + hardcoded array of 2 posts
-    │   └── Post.tsx (Client)      — Local useState for like/connected/showComments
-    └── Suggestions.tsx (Server)   — Hidden < xl; sticky top-[5rem]; 3 hardcoded people
-```
+### Routes
+| Route | Type | Purpose |
+| --- | --- | --- |
+| `/` | Page (Server + Client children) | Main feed with `<Sidebar />`, `<Feed />` (both in `<Suspense>`), `<Suggestions />` |
+| `/login` | Page (Server + Client `<AuthForm />`) | Email/password demo auth + Google OAuth entry point |
+| `/profile` | Page (Server + Client `<ProfileView />`) | Profile view, edit modal, Posts / About / Saved tabs, Sign out |
+| `/api/auth/google` | Route Handler (`GET`) | Generates `state` + PKCE `S256` challenge, redirects to Google consent screen |
+| `/api/auth/google/callback` | Route Handler (`GET`) | Validates `state`, exchanges code, verifies `email_verified`, sets `hopenet_session` cookie, redirects to `/profile` |
+| `/api/auth/session` | Route Handler (`GET`) | Verifies HMAC-signed `hopenet_session` cookie, returns `{ authenticated, user }` |
+| `/api/auth/logout` | Route Handler (`POST`) | Clears `hopenet_session` cookie |
 
-### Component Inventory & Interactivity Matrix
+### Client Storage & Cookie Keys
+- **Server `HttpOnly` cookies (Google OAuth):** `hopenet_oauth_state`, `hopenet_oauth_verifier`, `hopenet_oauth_mode` (10m), `hopenet_session` (7d, HMAC-SHA256 signed).
+- **Browser `localStorage` (demo mode & UI persistence):**
+  - `hopenet_demo_users` — registered demo accounts (SHA-256 hashed password)
+  - `hopenet_demo_session` — active demo user (`demo@hopenet.app` / `password123` pre-seeded)
+  - `hopenet_demo_profile` — edits made in `/profile` Edit Profile modal
+  - `hopenet_saved_posts` — bookmarked post IDs (shared between `Post.tsx`, `Sidebar.tsx`, and `Feed.tsx`)
 
-| File | Render Mode | Data Source | Working Interactions | Non-Functional / Stubbed UI |
-| --- | --- | --- | --- | --- |
-| `src/app/layout.tsx` | Server | Static | Loads `Geist` & `Geist_Mono` | Metadata still says `"Create Next App"` |
-| `src/app/page.tsx` | Server | None | Layout shell | — |
-| `src/components/Header.tsx` | Server | Static | `<Link href="/">HopeNet</Link>` | Search input, Home/Users/Briefcase/MessageSquare/Bell buttons, avatar `U` |
-| `src/components/Sidebar.tsx` | Server | Inline `MENU_ITEMS` | Hover styles only | Nav items (`Feed` hardcoded active) & communities (`React Devs`, `UI/UX Designers`) are non-link `<div>`s |
-| `src/components/Feed.tsx` | Server | Inline `posts` (2 items) | Renders `<Post>` list | `"Start a post, share a hope..."` input is `readOnly` |
-| `src/components/Post.tsx` | **Client** | Props from `Feed.tsx` | Toggle **Like** (+ count), toggle **Comments** visibility, **Connect** → `Pending` | Comment `<input>` cannot submit; **Share** button; **More (`...`)** button; author name click |
-| `src/components/Suggestions.tsx` | Server | Inline `suggestions` (3 items) | Hover styles only | `"See all"` link, `+` connect buttons, name click; uses inline `<svg>` instead of Lucide `Plus` |
+### Component Inventory & Status Matrix
+
+| File | Mode | Working Features | Remaining Stubs / Gaps |
+| --- | --- | --- | --- |
+| `src/app/layout.tsx` | Server | Loads `Geist` & `Geist_Mono` | Metadata still `"Create Next App"` |
+| `src/components/Header.tsx` | Client | Live search dropdown (`/?q=`), Home link, Network connect toggle, Opportunities bookmark toggle, Messages thread + reply, Notifications mark-read / mark-all-read, dynamic avatar initial (syncs local + `/api/auth/session`), Escape/outside-click close | Toolbar popovers use local mock state (not persisted) |
+| `src/components/Sidebar.tsx` | Client | Active URL highlighting, mobile horizontal pill bar, live **Saved Items** count badge, links for all 6 tabs (`feed`, `following`, `groups`, `news`, `saved`, `trending`) and 2 communities (`react-devs`, `ui-ux-designers`) | — |
+| `src/components/Feed.tsx` | Client | Filters/sorts by `tab`, `community`, `q`; shows section/community banners, Groups community cards, search result bar, Saved empty state | Post composer (`"Start a post, share a hope..."`) is still `readOnly` |
+| `src/components/Post.tsx` | Client | Toggle **Like** (+ count), **Connect / Pending**, **Save / Bookmark** (persisted to `localStorage`), expandable **Comments**, optional badge | Comment `<input>` cannot submit; **Share** & **More (`...`)** buttons are stubs |
+| `src/components/AuthForm.tsx` | Client | Tabbed Sign In / Create Account, validation, password visibility toggle, pre-seeded demo credentials (`demo@hopenet.app` / `password123` + Fill button), Google OAuth redirect & `?error=` banners | `Forgot password?` shows info notice only; email/password uses `localStorage` |
+| `src/components/ProfileView.tsx` | Client | Banner, Edit Profile modal (`localStorage`), Posts/About/Saved tabs, Sign out (`POST /api/auth/logout` + clears local session), syncs `/api/auth/session` + **Google Account** badge | **Saved** tab shows static empty state instead of reading `hopenet_saved_posts`; user posts are hardcoded |
+| `src/components/Suggestions.tsx` | Server | Displays 3 suggested people | `"See all"` and `+` connect buttons are non-functional; inline `<svg>` instead of Lucide `Plus` |
 
 ---
 
 ## 5. Verification Status (Baseline)
 
-Checks run during analysis:
-
 | Command | Result | Details |
 | --- | --- | --- |
 | `npx tsc --noEmit` | PASS (exit `0`) | Zero TypeScript errors |
-| `npx eslint src` | PASS (exit `0`) | Zero ESLint errors or warnings |
-| `npm run lint` | **FAIL (exit `1`)** | Runs `next lint` → `Invalid project directory provided, no such directory: E:\anti_gravity\lint` |
-| `npm run build` | Not run | Verify after resolving the duplicate PostCSS config conflict |
+| `npx eslint <changed files>` | PASS (exit `0`) | Zero ESLint errors or warnings across all new & edited files |
+| `npm run lint` | **FAIL (exit `1`)** | `package.json` runs `next lint` → `Invalid project directory provided, no such directory: E:\anti_gravity\lint` |
+| `npm run build` | Not re-run | Verify after removing `postcss.config.mjs` |
 
 ---
 
 ## 6. Issues & Technical Debt Found
 
-### High Priority (Fix First)
-1. **Broken `lint` script in `package.json`:**
-   - The initial commit had `"lint": "eslint"`, which was changed to `"lint": "next lint"`. Next.js 16 removed `next lint`, so `npm run lint` fails immediately.
-   - **Fix:** Change `scripts.lint` in `package.json` back to `"eslint"`.
-2. **Conflicting PostCSS config files:**
-   - Both `postcss.config.js` (Tailwind v3: `tailwindcss`, `autoprefixer`) and leftover `postcss.config.mjs` (Tailwind v4: `@tailwindcss/postcss`) exist at the repo root.
-   - `@tailwindcss/postcss` is **not** installed in `package.json`.
-   - **Fix:** Delete `postcss.config.mjs` (keep `postcss.config.js` for Tailwind v3).
+### High Priority
+1. **Broken `lint` script in `package.json`:** Change `"lint": "next lint"` back to `"lint": "eslint"`.
+2. **Conflicting PostCSS config files:** Delete leftover Tailwind v4 `postcss.config.mjs` (keep `postcss.config.js`).
+3. **Google OAuth requires `.env.local` to go live:** Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `AUTH_SECRET` from `.env.example` and register `http://localhost:3000/api/auth/google/callback` in Google Cloud Console.
 
-### Medium Priority (Polish & Consistency)
-3. **Geist fonts loaded but unused:**
-   - `src/app/layout.tsx` attaches `--font-geist-sans` and `--font-geist-mono` to `<body>`, but `src/app/globals.css` hardcodes `font-family: Arial, Helvetica, sans-serif;` and `tailwind.config.js` does not map `fontFamily.sans` / `fontFamily.mono`.
-   - **Fix:** Add `fontFamily` mappings in `tailwind.config.js` (`sans: ['var(--font-geist-sans)', 'sans-serif']`, `mono: ['var(--font-geist-mono)', 'monospace']`) and remove the hardcoded `Arial` override in `globals.css`.
-4. **Unbranded metadata & README:**
-   - `src/app/layout.tsx` still uses `"Create Next App"` / `"Generated by create next app"`.
-   - `README.md` is still default Create Next App boilerplate.
-5. **Inline SVG instead of `lucide-react`:**
-   - `src/components/Suggestions.tsx` draws a raw `+` `<svg>` even though `lucide-react` is installed (use `Plus`).
-6. **Non-semantic interactive elements & missing `aria-label`s:**
-   - `Sidebar.tsx` menu items and communities use `<div>` instead of `<Link>` / `<button>`.
-   - `Post.tsx` clickable comment counter uses `<span>` instead of `<button>`.
-   - Icon-only buttons in `Header.tsx`, `Post.tsx`, and `Suggestions.tsx` lack `aria-label` attributes.
-   - `Post.tsx` has an unused `group` class on `<h3>`.
-7. **Array index keys:**
-   - `Feed.tsx`, `Sidebar.tsx`, `Post.tsx` (comments), and `Suggestions.tsx` use `key={idx}`. Add stable `id` fields once data becomes dynamic (creating/deleting/sorting items).
+### Medium Priority
+4. **Profile **Saved** tab disconnected from bookmarked posts:** `ProfileView.tsx` still displays a static "No saved posts yet" card instead of reading `hopenet_saved_posts` from `src/data/posts.ts`.
+5. **Unbranded root metadata & unused Geist fonts:** Update `src/app/layout.tsx` metadata for HopeNet; map `--font-geist-sans` / `--font-geist-mono` in `tailwind.config.js` and remove hardcoded `Arial` override in `src/app/globals.css`.
+6. **Non-functional stubs remaining:**
+   - Post composer in `Feed.tsx` (`readOnly`)
+   - Comment submission, Share, and `...` menu in `Post.tsx`
+   - `+` connect buttons and `"See all"` in `Suggestions.tsx` (also replace inline SVG with `Plus` from `lucide-react`)
+7. **Database & real backend persistence:** Email/password auth, posts, comments, likes, bookmarks, messages, and notifications still use mock data / `localStorage` instead of a database.
 
-### Low Priority / Design Considerations
-8. **Mobile responsiveness:**
-   - `Sidebar` is hidden below `lg`, `Suggestions` is hidden below `xl`, and there is no mobile navigation bar or drawer.
-   - `Header.tsx` keeps the full search bar (`px-8`) and all 6 right-side controls visible on narrow screens, which will crowd/overflow mobile viewports.
-9. **No shared types or mock-data layer:**
-   - Types (`PostProps`, comment type) and mock arrays are embedded directly inside components. Extract to `src/types/` and `src/data/` before adding interactivity or API routes.
-10. **Clean Git baseline:**
-    - Consider committing the current working state (after fixing `lint` and `postcss.config.mjs`) so future feature edits have a clean diff.
+### Low Priority
+8. **Refresh `README.md`:** Document the new sidebar navigation/bookmarking and Google OAuth `.env.local` setup steps.
+9. **Sync `Feed.tsx` composer avatar & `Post.tsx` comment avatar** with the active user initial (currently hardcoded `"U"`).
+10. **Commit current working tree** once `postcss.config.mjs` and `package.json` lint script are cleaned up.
 
 ---
 
@@ -145,36 +160,26 @@ Checks run during analysis:
 | --- | --- |
 | Fix `npm run lint` | `package.json` (`"lint": "eslint"`) |
 | Remove PostCSS v4 leftover | Delete `postcss.config.mjs` |
+| Configure Google OAuth credentials | Copy `.env.example` → `.env.local` |
+| Customize OAuth / session cookie logic | `src/lib/auth.ts`, `src/app/api/auth/**` |
+| Edit Login / Sign Up form or demo creds | `src/components/AuthForm.tsx`, `src/app/login/page.tsx` |
+| Edit top toolbar, search, or popovers | `src/components/Header.tsx` |
+| Edit sidebar tabs or communities | `src/components/Sidebar.tsx`, `src/data/posts.ts` |
+| Edit feed filtering, composer, or posts | `src/components/Feed.tsx`, `src/data/posts.ts` |
+| Edit post card actions / comments | `src/components/Post.tsx` |
+| Edit profile page / wire Saved tab | `src/components/ProfileView.tsx`, `src/app/profile/page.tsx` |
+| Make right suggestions panel interactive | `src/components/Suggestions.tsx` |
 | Update brand title, description, fonts | `src/app/layout.tsx`, `src/app/globals.css`, `tailwind.config.js` |
-| Customize brand colors (`brand-blue`, `brand-pink`) | `tailwind.config.js` |
-| Change page layout / column widths | `src/app/page.tsx` |
-| Edit top nav, search bar, notifications | `src/components/Header.tsx` |
-| Edit left nav links or communities | `src/components/Sidebar.tsx` |
-| Create new post composer / feed state | `src/components/Feed.tsx` (convert to `'use client'` or split a `PostComposer` client component) |
-| Implement comment submission, Share, Connect toggle | `src/components/Post.tsx` |
-| Implement suggestion connect / "See all" | `src/components/Suggestions.tsx` (add `'use client'`) |
-| Add backend endpoints | Create `src/app/api/<route>/route.ts` |
-| Add subpages (e.g., groups, saved, messages, profile) | Create `src/app/<route>/page.tsx` |
-| Extract types & mock data | Create `src/types/index.ts` and `src/data/mock.ts` |
 
 ---
 
 ## 8. Suggested Plan for the Next Edit
 
-1. **Stabilize config & tooling**
-   - Delete `postcss.config.mjs`.
-   - Restore `"lint": "eslint"` in `package.json`.
-   - Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` to confirm a green baseline.
-2. **Finish brand & typography basics**
-   - Update `metadata` in `src/app/layout.tsx` for HopeNet.
-   - Wire `Geist` font variables in `tailwind.config.js` and `src/app/globals.css`.
-   - Replace the inline SVG in `Suggestions.tsx` with `Plus` from `lucide-react`.
-3. **Structure data for real interactivity**
-   - Add `src/types/index.ts` (`Post`, `Comment`, `UserSummary`, `Community`) and `src/data/mock.ts` with stable `id`s.
-4. **Implement core client interactions**
-   - Make the post composer in `Feed.tsx` functional (create new posts at the top of the feed).
-   - Wire comment submission in `Post.tsx` and allow toggling `Pending` back to `Connect`.
-   - Make search filtering, sidebar active tab switching, and suggestion connect buttons interactive.
-5. **Accessibility & mobile layout**
-   - Add `aria-label`s to icon buttons, convert clickable `<div>`/`<span>` elements to `<button>`/`<Link>`, and add a responsive header/mobile bottom nav.
-6. **Commit a clean checkpoint** before moving on to backend/API routes, auth, or database integration.
+1. **Fix tooling baseline:** Delete `postcss.config.mjs`, restore `"lint": "eslint"` in `package.json`, and run `npm run build` + `npm run lint`.
+2. **Finish brand polish:** Update root metadata in `src/app/layout.tsx`, wire `Geist` fonts in `tailwind.config.js` + `src/app/globals.css`, and replace the inline SVG in `Suggestions.tsx`.
+3. **Wire remaining UI stubs:**
+   - Connect `ProfileView.tsx` **Saved** tab to `FEED_POSTS` + `hopenet_saved_posts`.
+   - Make `Feed.tsx` post composer create new posts (persisted in `localStorage`).
+   - Make `Post.tsx` comment submission and `Suggestions.tsx` connect buttons interactive.
+4. **Update `README.md`** with sidebar tabs, post bookmarking, and Google OAuth setup steps.
+5. **Commit a clean checkpoint**, then consider adding a database + real email/password backend (e.g., Supabase, Postgres + Prisma, or Firebase) alongside Google OAuth.

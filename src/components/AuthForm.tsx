@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   Calendar,
@@ -39,6 +40,38 @@ const DEFAULT_DEMO_USER = {
   age: 25,
   email: 'demo@hopenet.app',
   password: 'password123',
+};
+
+const OAUTH_ERROR_MESSAGES: Record<string, { type: 'error' | 'info'; message: string }> = {
+  oauth_not_configured: {
+    type: 'info',
+    message:
+      'Google OAuth is wired up, but credentials are missing. Copy .env.example to .env.local and set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and AUTH_SECRET, then restart the dev server.',
+  },
+  access_denied: {
+    type: 'info',
+    message: 'Google sign-in was cancelled. You can try again anytime.',
+  },
+  invalid_state: {
+    type: 'error',
+    message: 'OAuth security check failed (invalid state). Please try signing in again.',
+  },
+  token_exchange_failed: {
+    type: 'error',
+    message: 'Could not complete Google token exchange. Please verify your OAuth credentials and redirect URI.',
+  },
+  userinfo_failed: {
+    type: 'error',
+    message: 'Signed in with Google, but failed to load your profile information.',
+  },
+  email_unverified: {
+    type: 'error',
+    message: 'Your Google account email must be verified to continue.',
+  },
+  server_error: {
+    type: 'error',
+    message: 'An unexpected error occurred during Google sign-in. Please try again.',
+  },
 };
 
 async function hashDemoPassword(password: string): Promise<string> {
@@ -93,6 +126,10 @@ function GoogleIcon() {
 }
 
 export default function AuthForm() {
+  const searchParams = useSearchParams();
+  const oauthErrorKey = searchParams.get('error');
+  const oauthErrorBanner = oauthErrorKey ? OAUTH_ERROR_MESSAGES[oauthErrorKey] ?? null : null;
+
   const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -101,12 +138,15 @@ export default function AuthForm() {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirectingGoogle, setIsRedirectingGoogle] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<{
     type: 'success' | 'error' | 'info';
     message: string;
   } | null>(null);
   const [signedInUser, setSignedInUser] = useState<{ name: string; email: string } | null>(null);
+
+  const visibleStatus = status ?? oauthErrorBanner;
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -240,13 +280,9 @@ export default function AuthForm() {
 
   const handleGoogleAuth = () => {
     setFieldErrors({});
-    setStatus({
-      type: 'info',
-      message:
-        mode === 'signup'
-          ? 'Google sign-up is ready for integration. Connect an OAuth provider (e.g., Auth.js, Firebase, or Supabase) to enable live Google accounts.'
-          : 'Google sign-in is ready for integration. Connect an OAuth provider (e.g., Auth.js, Firebase, or Supabase) to enable live Google accounts.',
-    });
+    setStatus(null);
+    setIsRedirectingGoogle(true);
+    window.location.assign(`/api/auth/google?mode=${mode}`);
   };
 
   const handleForgotPassword = () => {
@@ -350,25 +386,25 @@ export default function AuthForm() {
       </div>
 
       {/* Status Alert */}
-      {status && (
+      {visibleStatus && (
         <div
           role="alert"
           className={`mb-5 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm ${
-            status.type === 'error'
+            visibleStatus.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-700'
-              : status.type === 'success'
+              : visibleStatus.type === 'success'
               ? 'bg-green-50 border-green-200 text-green-700'
               : 'bg-blue-50 border-blue-200 text-blue-700'
           }`}
         >
-          {status.type === 'error' ? (
+          {visibleStatus.type === 'error' ? (
             <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-          ) : status.type === 'success' ? (
+          ) : visibleStatus.type === 'success' ? (
             <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
           ) : (
             <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
           )}
-          <span>{status.message}</span>
+          <span>{visibleStatus.message}</span>
         </div>
       )}
 
@@ -376,10 +412,15 @@ export default function AuthForm() {
       <button
         type="button"
         onClick={handleGoogleAuth}
-        className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
+        disabled={isRedirectingGoogle}
+        className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm"
       >
         <GoogleIcon />
-        {mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}
+        {isRedirectingGoogle
+          ? 'Redirecting to Google...'
+          : mode === 'signup'
+          ? 'Sign up with Google'
+          : 'Continue with Google'}
       </button>
 
       {/* Divider */}

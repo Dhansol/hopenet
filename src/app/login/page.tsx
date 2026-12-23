@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Sparkles, Users } from 'lucide-react';
@@ -87,7 +88,9 @@ export default function LoginPage() {
 
           {/* Right form panel */}
           <section className="p-6 sm:p-10 flex flex-col justify-center">
-            <AuthForm />
+            <Suspense fallback={<div className="h-96 w-full max-w-md mx-auto" />}>
+              <AuthForm />
+            </Suspense>
           </section>
         </div>
       </main>

@@ -158,11 +158,30 @@ export default function Header() {
   const router = useRouter();
   const headerRef = useRef<HTMLElement>(null);
 
-  const userInitial = useSyncExternalStore(
+  const localInitial = useSyncExternalStore(
     subscribeUserInitial,
     readUserInitialSnapshot,
     () => 'U'
   );
+  const [oauthInitial, setOauthInitial] = useState<string | null>(null);
+  const userInitial = oauthInitial ?? localInitial;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/session')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean; user?: { name?: string } | null } | null) => {
+        if (active && data?.authenticated && data.user?.name?.trim()) {
+          setOauthInitial(data.user.name.trim().charAt(0).toUpperCase());
+        }
+      })
+      .catch(() => {
+        // ignore network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [searchQuery, setSearchQuery] = useState('');
