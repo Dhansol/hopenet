@@ -1,4 +1,4 @@
-# HopeNet (`anti_gravity`)
+# HopeNet
 
 HopeNet is a community and professional networking web prototype built with **Next.js (App Router)**, **React**, **TypeScript**, and **Tailwind CSS**.
 
